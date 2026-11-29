@@ -118,6 +118,19 @@ describe("decodeBase64Url resilience", () => {
     expect(extracted.body).toBe("");
   });
 
+  it("decodes html entities exactly once (no double-unescaping)", () => {
+    // &amp;lt; はテキスト "&lt;" に、&lt; は "<" になる（二重デコードしない）
+    const html = Buffer.from("<p>&amp;lt; &lt; a &amp; b</p>", "utf8").toString("base64url");
+    const extracted = extractTextFromGmailMessage({
+      payload: {
+        parts: [{ mimeType: "text/html", body: { data: html } }],
+      },
+    });
+    expect(extracted.body).toContain("&lt;");
+    expect(extracted.body).toContain("<");
+    expect(extracted.body).toContain("a & b");
+  });
+
   it("strips html without throwing on malformed markup", () => {
     const html = Buffer.from("<p>hello<b>world", "utf8").toString("base64url");
     const extracted = extractTextFromGmailMessage({
