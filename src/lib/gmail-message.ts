@@ -73,13 +73,13 @@ function stripHtml(html: string): string {
       .replace(/<\/p>/gi, "\n")
       .replace(/<[^>]+>/g, " ")
       .replace(/&nbsp;/gi, " ")
-      .replace(/&amp;/gi, "&")
       .replace(/&lt;/gi, "<")
       .replace(/&gt;/gi, ">")
       .replace(/&quot;/gi, '"')
       .replace(/&#(\d+);/g, (_, code: string) =>
         String.fromCharCode(Number(code))
       )
+      .replace(/&amp;/gi, "&")
       .replace(/\n{3,}/g, "\n\n")
       .replace(/[ \t]+\n/g, "\n")
       .trim();
