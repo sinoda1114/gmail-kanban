@@ -60,3 +60,11 @@ Gmail Kanban（`gmail-kanban.vercel.app`）の AI 向けプロジェクト指示
 - ダッシュボードの Mantine `AppShell` は Server Component から直接使うと RSC で落ちる。`DashboardShell`（client）経由で使うこと。
 - Mantine の複合コンポーネント静的メンバ（`List.Item` など）は Server Component では `undefined` になりページが 500 になる。RSC では `Stack` と `Text` にするか、`"use client"` の島へ出す。
 - pstack モデル割当をホームへコピーする: `./scripts/sync-pstack-models.sh`（スキルは `~/.cursor/rules/pstack-models.mdc` を読む）。
+
+## テストの絞り込み実行（Vitest）
+
+- 作業中の確認は、影響を受けるテストだけに絞ってよい。
+  - `pnpm exec vitest run --changed`: 未コミットの変更が影響するテスト
+  - `pnpm exec vitest run --changed origin/HEAD`: 既定ブランチとの差分が影響するテスト
+  - Vitest 5.1 以上のみ: `pnpm exec vitest run --since-last-run`（前回実行以降の変更と前回の失敗。実験的機能。4.x 以下では `Unknown option` で止まる）
+- push 前・CI では絞らず全件を流す。
