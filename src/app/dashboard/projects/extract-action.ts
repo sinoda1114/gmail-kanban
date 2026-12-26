@@ -1,29 +1,24 @@
 "use server";
 
-import { auth } from "@clerk/nextjs/server";
 import { generateObject } from "ai";
 import { google } from "@ai-sdk/google";
 import { db } from "@/db/client";
-import { users, aiExtractionLogs } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { getAuthedUser } from "@/lib/current-user";
+import { aiExtractionLogs } from "@/db/schema";
 import { randomUUID } from "crypto";
+import { validateSourceText } from "@/lib/project-input";
+import { logAiFailure } from "@/lib/log-ai-failure";
 import { GEMINI_MODEL_ID } from "@/lib/ai-model";
 import { ProjectExtractionSchema, type ProjectExtraction } from "@/types/ai";
 
 export async function extractProjectFromText(
   sourceText: string
 ): Promise<{ success: boolean; data?: ProjectExtraction; error?: string }> {
-  const { userId: clerkUserId } = await auth();
-  if (!clerkUserId) return { success: false, error: "Unauthorized" };
+  const user = await getAuthedUser();
+  if (!user) return { success: false, error: "Unauthorized" };
 
-  const user = await db.query.users.findFirst({
-    where: eq(users.clerkUserId, clerkUserId),
-  });
-  if (!user) return { success: false, error: "User not found" };
-
-  if (!sourceText.trim()) {
-    return { success: false, error: "テキストを入力してください" };
-  }
+  const sourceTextError = validateSourceText(sourceText);
+  if (sourceTextError) return { success: false, error: sourceTextError };
 
   const modelId = GEMINI_MODEL_ID;
 
@@ -57,8 +52,7 @@ ${sourceText}
 
     return { success: true, data: object };
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "AI処理に失敗しました";
-    return { success: false, error: message };
+    logAiFailure("project_extraction", error);
+    return { success: false, error: "AI処理に失敗しました" };
   }
 }

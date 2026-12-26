@@ -1,11 +1,11 @@
 "use server";
 
 import { randomUUID } from "crypto";
-import { auth } from "@clerk/nextjs/server";
 import { eq } from "drizzle-orm";
 import Stripe from "stripe";
 import { db } from "@/db/client";
-import { billingSubscriptions, users } from "@/db/schema";
+import { getAuthedUser } from "@/lib/current-user";
+import { billingSubscriptions } from "@/db/schema";
 import { getUserBilling } from "@/lib/billing";
 import {
   getProCheckoutBlock,
@@ -21,15 +21,6 @@ function getStripe() {
     stripeClient = new Stripe(process.env.STRIPE_SECRET_KEY!);
   }
   return stripeClient;
-}
-
-async function getAuthedUser() {
-  const { userId: clerkUserId } = await auth();
-  if (!clerkUserId) return null;
-  const user = await db.query.users.findFirst({
-    where: eq(users.clerkUserId, clerkUserId),
-  });
-  return user ?? null;
 }
 
 async function getOrCreateBilling(userId: string, email: string, name: string) {

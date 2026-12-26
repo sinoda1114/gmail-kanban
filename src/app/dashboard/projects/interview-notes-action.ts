@@ -1,8 +1,8 @@
 "use server";
 
-import { auth } from "@clerk/nextjs/server";
 import { db } from "@/db/client";
-import { users, projects, interviewNotes } from "@/db/schema";
+import { getAuthedUser, getOwnedProject } from "@/lib/current-user";
+import { interviewNotes } from "@/db/schema";
 import { eq, and } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { randomUUID } from "crypto";
@@ -20,13 +20,6 @@ export type SaveInterviewNoteInput = {
   resultStatus?: string;
 };
 
-async function getAuthedUser() {
-  const { userId: clerkUserId } = await auth();
-  if (!clerkUserId) return null;
-  const user = await db.query.users.findFirst({ where: eq(users.clerkUserId, clerkUserId) });
-  return user ?? null;
-}
-
 export async function saveInterviewNote(
   projectId: string,
   input: SaveInterviewNoteInput
@@ -43,9 +36,7 @@ export async function saveInterviewNote(
     return { success: false, error: "Invalid ownTemperature" };
   }
 
-  const project = await db.query.projects.findFirst({
-    where: and(eq(projects.id, projectId), eq(projects.userId, user.id)),
-  });
+  const project = await getOwnedProject(projectId, user.id);
   if (!project) return { success: false, error: "Project not found" };
 
   const now = new Date().toISOString();

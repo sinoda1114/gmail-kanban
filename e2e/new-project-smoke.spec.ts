@@ -16,7 +16,7 @@ test.describe("案件登録", () => {
     await prepareClerkTestingPage(page);
   });
 
-  test("タイトルを入れて登録すると案件詳細へ進む", async ({ page }) => {
+  test("案件を登録し、編集して、削除できる", async ({ page }) => {
     if (!e2eUserEmail) {
       test.skip(true, skipReason);
       return;
@@ -82,6 +82,25 @@ test.describe("案件登録", () => {
 
     await page.getByRole("link", { name: "案件一覧へ戻る" }).click();
     await expect(page).toHaveURL(/\/dashboard$/);
-    await expect(page.getByText(title)).toBeVisible();
+    await page
+      .locator(".mantine-Card-root", { hasText: title })
+      .getByRole("link", { name: "詳細" })
+      .click();
+    await expect(page.getByRole("heading", { name: title })).toBeVisible({
+      timeout: 15_000,
+    });
+
+    const editedTitle = `${title} 編集`;
+    await page.getByRole("button", { name: "編集" }).click();
+    await page.getByRole("textbox", { name: "タイトル" }).fill(editedTitle);
+    await page.getByRole("button", { name: "保存" }).click();
+    await expect(
+      page.getByRole("heading", { name: editedTitle })
+    ).toBeVisible();
+
+    page.once("dialog", (dialog) => dialog.accept());
+    await page.getByRole("button", { name: "削除" }).click();
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(page.getByText(editedTitle)).toHaveCount(0);
   });
 });

@@ -15,6 +15,10 @@ updates:
     # PR タイトルに付与する接頭辞（コミット履歴の見通し向上）。
     commit-message:
       prefix: "deps"
+    # マイナー更新とパッチは1本の PR にまとめる (CI とプレビューの回数を減らす)。
+    groups:
+      minor-and-patch:
+        update-types: ["minor", "patch"]
 
   # .agents スキルテンプレートの package.json は Dependabot 対象外（ノイズ抑制）。
   - package-ecosystem: npm

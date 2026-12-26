@@ -108,14 +108,48 @@ describe("formatGmailThreadText", () => {
 });
 
 describe("decodeBase64Url resilience", () => {
-  it("returns empty body for invalid base64 payload", () => {
+  it("falls back to the snippet for an invalid base64 payload", () => {
     const extracted = extractTextFromGmailMessage({
       payload: {
         parts: [{ mimeType: "text/plain", body: { data: "!!!not-base64!!!" } }],
       },
       snippet: "fallback snippet",
     });
-    expect(extracted.body).toBe("");
+    expect(extracted.body).toBe("fallback snippet");
+  });
+
+  it("falls back to html when the plain part is empty", () => {
+    const encode = (text: string) =>
+      Buffer.from(text, "utf8").toString("base64url");
+    const extracted = extractTextFromGmailMessage({
+      payload: {
+        parts: [
+          { mimeType: "text/plain", body: { data: encode(" \n") } },
+          { mimeType: "text/html", body: { data: encode("<p>本文</p>") } },
+        ],
+      },
+    });
+    expect(extracted.body).toBe("本文");
+  });
+
+  it("keeps the body when only a few characters are broken", () => {
+    const data = Buffer.from("単価は80万円です\uFFFD よろしくお願いします").toString(
+      "base64url"
+    );
+    const extracted = extractTextFromGmailMessage({
+      payload: { mimeType: "text/plain", body: { data } },
+    });
+    expect(extracted.body).toContain("単価は80万円です");
+  });
+
+  it("decodes hex and astral numeric references", () => {
+    const html = Buffer.from("<p>&#x3042;&#128512;&apos;</p>").toString(
+      "base64url"
+    );
+    const extracted = extractTextFromGmailMessage({
+      payload: { mimeType: "text/html", body: { data: html } },
+    });
+    expect(extracted.body).toBe("あ😀'");
   });
 
   it("decodes html entities exactly once (no double-unescaping)", () => {

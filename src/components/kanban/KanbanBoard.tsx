@@ -22,7 +22,7 @@ import {
 } from "@mantine/core";
 import { IconSearch, IconX } from "@tabler/icons-react";
 import { notifications } from "@mantine/notifications";
-import { KanbanColumn, type KanbanColumnProject } from "./KanbanColumn";
+import { KanbanColumn } from "./KanbanColumn";
 import { ProjectCard } from "./ProjectCard";
 import {
   PROJECT_STATUSES,
@@ -31,9 +31,12 @@ import {
   type ProjectStatus,
 } from "@/types/project";
 import { updateProjectStatus } from "@/app/dashboard/actions";
-import { matchesKanbanFilter, COLLAPSED_STATUSES } from "@/lib/kanban";
-
-export type KanbanProject = KanbanColumnProject;
+import {
+  COLLAPSED_STATUSES,
+  matchesKanbanFilter,
+  resolveDropStatus,
+  type KanbanProject,
+} from "@/lib/kanban";
 
 interface KanbanBoardProps {
   projects: KanbanProject[];
@@ -88,8 +91,11 @@ export function KanbanBoard({ projects: initialProjects }: KanbanBoardProps) {
       setProjects((prev) =>
         prev.map((p) => (p.id === projectId ? { ...p, status: newStatus } : p))
       );
-      const result = await updateProjectStatus(projectId, newStatus);
-      if (!result.success) {
+      const succeeded = await updateProjectStatus(projectId, newStatus).then(
+        (result) => result.success,
+        () => false
+      );
+      if (!succeeded) {
         setProjects((prev) =>
           prev.map((p) => (p.id === projectId ? { ...p, status: oldStatus } : p))
         );
@@ -110,8 +116,8 @@ export function KanbanBoard({ projects: initialProjects }: KanbanBoardProps) {
   async function onDragEnd({ active, over }: DragEndEvent) {
     setActiveProject(null);
     if (!over) return;
-    const newStatus = String(over.id);
-    if (!isProjectStatus(newStatus)) return;
+    const newStatus = resolveDropStatus(String(over.id), projects);
+    if (!newStatus) return;
     await changeStatus(String(active.id), newStatus);
   }
 

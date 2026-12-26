@@ -29,6 +29,8 @@ import {
   type EvidenceBasis,
 } from "@/types/interview-prep";
 import { generateInterviewResearch } from "@/app/dashboard/projects/interview-research-action";
+import { formatJstDateTime } from "@/lib/format-date";
+import { OVERWRITE_ANSWERS_MESSAGE } from "@/lib/interview-prep";
 import { generateInterviewPrep } from "@/app/dashboard/projects/interview-prep-action";
 
 interface InterviewResearchTabProps {
@@ -36,6 +38,7 @@ interface InterviewResearchTabProps {
   pack: InterviewResearchPack | null;
   sources: string[];
   updatedAt: string | null;
+  hasQuestions: boolean;
 }
 
 export function InterviewResearchTab({
@@ -43,6 +46,7 @@ export function InterviewResearchTab({
   pack,
   sources,
   updatedAt,
+  hasQuestions,
 }: InterviewResearchTabProps) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
@@ -67,6 +71,7 @@ export function InterviewResearchTab({
   }
 
   async function handleApplyToPrep() {
+    if (hasQuestions && !window.confirm(OVERWRITE_ANSWERS_MESSAGE)) return;
     setApplying(true);
     setError(null);
     const result = await generateInterviewPrep(project.id);
@@ -123,7 +128,7 @@ export function InterviewResearchTab({
         </Group>
         {updatedAt && (
           <Text size="xs" c="dimmed" mt="sm">
-            更新: {new Date(updatedAt).toLocaleString("ja-JP")}
+            更新: {formatJstDateTime(updatedAt)}
           </Text>
         )}
       </Paper>

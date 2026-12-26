@@ -8,8 +8,8 @@ function isBetterPrep(
   candidate: Pick<InterviewPrepSnapshot, "interviewAt" | "updatedAt">,
   current: Pick<InterviewPrepSnapshot, "interviewAt" | "updatedAt">
 ): boolean {
-  const candidateHasDate = candidate.interviewAt != null;
-  const currentHasDate = current.interviewAt != null;
+  const candidateHasDate = Boolean(candidate.interviewAt);
+  const currentHasDate = Boolean(current.interviewAt);
 
   if (candidateHasDate && !currentHasDate) return true;
   if (!candidateHasDate && currentHasDate) return false;
@@ -39,4 +39,13 @@ export function pickBestInterviewAtByProject(
       prep.interviewAt,
     ])
   );
+}
+
+export const OVERWRITE_ANSWERS_MESSAGE =
+  "想定質問を作り直すと、入力済みの「自分の回答」は消えます。作り直しますか？";
+
+export function hasUserAnswers(
+  questions: { answer: { userAnswer: string | null } | null }[]
+): boolean {
+  return questions.some((q) => Boolean(q.answer?.userAnswer?.trim()));
 }

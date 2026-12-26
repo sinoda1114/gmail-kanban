@@ -181,6 +181,10 @@ export function PracticeLiveSession({
       failAndStop("Gemini Live への接続に失敗しました。");
     };
 
+    socket.onclose = () => {
+      failAndStop("ライブ面談の接続が切れました。ここまでの対話を保存します。");
+    };
+
     function onPageHide() {
       stopAndEmit();
     }
@@ -188,9 +192,17 @@ export function PracticeLiveSession({
 
     return () => {
       window.removeEventListener("pagehide", onPageHide);
+      // 別のタブを開くと Mantine の Tabs がこの effect を止めるので、対話があれば保存して終える
+      if (!stoppedRef.current) {
+        const messages = flushLiveConversation(conversationRef.current);
+        if (messages.length > 0) onEndedRef.current(messages);
+      }
       stoppedRef.current = true;
       if (levelRaf) cancelAnimationFrame(levelRaf);
       audio.stop();
+      // 閉じた後の通知が、次に開いた接続を止めないようにする
+      socket.onclose = null;
+      socket.onerror = null;
       if (socket.readyState === WebSocket.OPEN) socket.close();
       socketRef.current = null;
     };

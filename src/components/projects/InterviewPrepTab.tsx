@@ -59,6 +59,7 @@ import {
   resolveInterviewPartner,
   serializeInterviewPartner,
 } from "@/lib/interview-prep-prompt";
+import { OVERWRITE_ANSWERS_MESSAGE, hasUserAnswers } from "@/lib/interview-prep";
 import { formatCheatSheetForCopy } from "@/lib/interview-prep-format";
 import { InterviewCareerMemoSection } from "./InterviewCareerMemoSection";
 
@@ -166,6 +167,10 @@ export function InterviewPrepTab({
   }
 
   async function handleGenerate() {
+    const hasAnswers =
+      hasUserAnswers(initialQuestions) ||
+      initialQuestions.some((q) => userAnswers[q.id]?.trim());
+    if (hasAnswers && !window.confirm(OVERWRITE_ANSWERS_MESSAGE)) return;
     setAiLoading(true);
     setError(null);
     const saveResult = await saveInterviewInfo(project.id, buildSaveInput());

@@ -43,9 +43,14 @@ export function InterviewCareerMemoSection({
 }: InterviewCareerMemoSectionProps) {
   const router = useRouter();
   const [careerMemo, setCareerMemo] = useState(initialCareerMemo ?? "");
-  const [selectedIds, setSelectedIds] = useState<string[]>(
-    questions.filter((q) => q.priority === "high").map((q) => q.id)
-  );
+  const highPriorityIds = questions
+    .filter((q) => q.priority === "high")
+    .map((q) => q.id);
+  const [chosenIds, setChosenIds] = useState<string[]>(highPriorityIds);
+  // 質問を作り直すと ID が変わるので、古い選択は初期値に戻す
+  const selectedIds = chosenIds.every((id) => questions.some((q) => q.id === id))
+    ? chosenIds
+    : highPriorityIds;
   const [savingMemo, setSavingMemo] = useState(false);
   const [personalizing, setPersonalizing] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -163,7 +168,7 @@ export function InterviewCareerMemoSection({
             placeholder="質問を選択（デフォルト: 重要）"
             data={questionOptions}
             value={selectedIds}
-            onChange={setSelectedIds}
+            onChange={setChosenIds}
             searchable
             clearable
           />

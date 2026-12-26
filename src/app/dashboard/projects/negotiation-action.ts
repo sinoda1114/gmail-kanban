@@ -1,29 +1,14 @@
 "use server";
 
-import { auth } from "@clerk/nextjs/server";
 import { generateObject } from "ai";
 import { google } from "@ai-sdk/google";
 import { db } from "@/db/client";
-import { users, projects, aiExtractionLogs } from "@/db/schema";
-import { eq, and } from "drizzle-orm";
+import { getAuthedUser, getOwnedProject } from "@/lib/current-user";
+import { aiExtractionLogs } from "@/db/schema";
 import { randomUUID } from "crypto";
+import { logAiFailure } from "@/lib/log-ai-failure";
 import { GEMINI_MODEL_ID } from "@/lib/ai-model";
 import { NegotiationSchema, type NegotiationContent } from "@/types/negotiation";
-
-async function getAuthedUser() {
-  const { userId: clerkUserId } = await auth();
-  if (!clerkUserId) return null;
-  const user = await db.query.users.findFirst({
-    where: eq(users.clerkUserId, clerkUserId),
-  });
-  return user ?? null;
-}
-
-async function getOwnedProject(projectId: string, userId: string) {
-  return db.query.projects.findFirst({
-    where: and(eq(projects.id, projectId), eq(projects.userId, userId)),
-  });
-}
 
 export async function generateNegotiationPhrases(
   projectId: string
@@ -85,7 +70,8 @@ export async function generateNegotiationPhrases(
     });
 
     return { success: true, content: object };
-  } catch {
+  } catch (error) {
+    logAiFailure("negotiation", error, { projectId });
     return { success: false, error: "AI処理に失敗しました" };
   }
 }

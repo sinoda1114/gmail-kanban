@@ -22,6 +22,11 @@ export type GmailThreadResource = {
 };
 
 const MAX_HTML_STRIP_LENGTH = 500_000;
+const MAX_BROKEN_CHAR_RATIO = 0.1;
+
+function fromCodePoint(code: number): string {
+  return code <= 0x10ffff ? String.fromCodePoint(code) : "\uFFFD";
+}
 
 function decodeBase64Url(data: string): string {
   if (!data) return "";
@@ -33,8 +38,9 @@ function decodeBase64Url(data: string): string {
         ? ""
         : "=".repeat(4 - (normalized.length % 4));
     const decoded = Buffer.from(normalized + pad, "base64").toString("utf8");
-    if (decoded.includes("\uFFFD")) return "";
-    return decoded;
+    // 少しの文字化けなら読めるので残し、UTF-8 でない本文だけを捨てる
+    const broken = decoded.split("\uFFFD").length - 1;
+    return broken > decoded.length * MAX_BROKEN_CHAR_RATIO ? "" : decoded;
   } catch {
     return "";
   }
@@ -76,8 +82,10 @@ function stripHtml(html: string): string {
       .replace(/&lt;/gi, "<")
       .replace(/&gt;/gi, ">")
       .replace(/&quot;/gi, '"')
-      .replace(/&#(\d+);/g, (_, code: string) =>
-        String.fromCharCode(Number(code))
+      .replace(/&apos;/gi, "'")
+      .replace(/&#(\d+);/g, (_, code: string) => fromCodePoint(Number(code)))
+      .replace(/&#x([0-9a-f]+);/gi, (_, code: string) =>
+        fromCodePoint(parseInt(code, 16))
       )
       .replace(/&amp;/gi, "&")
       .replace(/\n{3,}/g, "\n\n")
@@ -86,6 +94,12 @@ function stripHtml(html: string): string {
   } catch {
     return input.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
   }
+}
+
+/** 種類 (mimeType) が書かれていないメールの本文。 */
+function unlabeledText(payload: GmailPart | undefined): string {
+  if (!payload?.body?.data || payload.mimeType) return "";
+  return decodeBase64Url(payload.body.data).trim();
 }
 
 export function extractTextFromGmailMessage(message: GmailMessageResource): {
@@ -106,38 +120,19 @@ export function extractTextFromGmailMessage(message: GmailMessageResource): {
   const parts: GmailPart[] = [];
   collectParts(message.payload, parts);
 
-  const plain = parts.find(
-    (p) => p.mimeType === "text/plain" && p.body?.data && !p.filename
-  );
-  if (plain?.body?.data) {
-    return {
-      subject,
-      from,
-      date,
-      body: decodeBase64Url(plain.body.data).trim(),
-    };
-  }
+  const partText = (mimeType: string): string => {
+    const part = parts.find(
+      (p) => p.mimeType === mimeType && p.body?.data && !p.filename
+    );
+    return decodeBase64Url(part?.body?.data ?? "");
+  };
 
-  const html = parts.find(
-    (p) => p.mimeType === "text/html" && p.body?.data && !p.filename
-  );
-  if (html?.body?.data) {
-    return {
-      subject,
-      from,
-      date,
-      body: stripHtml(decodeBase64Url(html.body.data)),
-    };
-  }
-
-  if (message.payload?.body?.data) {
-    const raw = decodeBase64Url(message.payload.body.data);
-    const body =
-      message.payload.mimeType === "text/html" ? stripHtml(raw) : raw.trim();
-    return { subject, from, date, body };
-  }
-
-  return { subject, from, date, body: (message.snippet ?? "").trim() };
+  const body =
+    partText("text/plain").trim() ||
+    stripHtml(partText("text/html")) ||
+    unlabeledText(message.payload) ||
+    (message.snippet ?? "").trim();
+  return { subject, from, date, body };
 }
 
 export function formatFetchedMail(input: {

@@ -1,17 +1,15 @@
 "use server";
 
-import { auth } from "@clerk/nextjs/server";
 import { generateText, Output } from "ai";
 import { google } from "@ai-sdk/google";
 import { db } from "@/db/client";
+import { getAuthedUser, getOwnedProject } from "@/lib/current-user";
 import {
-  users,
-  projects,
   interviewResearchPacks,
   aiExtractionLogs,
 } from "@/db/schema";
-import { eq, and } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { logAiFailure } from "@/lib/log-ai-failure";
 import { randomUUID } from "crypto";
 import {
   GEMINI_RESEARCH_MODEL_ID,
@@ -24,28 +22,6 @@ import {
   collectSourceUrls,
 } from "@/lib/interview-research";
 import { parseJsonWithSchema } from "@/lib/ai-json";
-
-function logAiFailure(taskType: string, error: unknown) {
-  console.error(`${taskType} failed`, {
-    taskType,
-    message: error instanceof Error ? error.message : "unknown error",
-  });
-}
-
-async function getAuthedUser() {
-  const { userId: clerkUserId } = await auth();
-  if (!clerkUserId) return null;
-  const user = await db.query.users.findFirst({
-    where: eq(users.clerkUserId, clerkUserId),
-  });
-  return user ?? null;
-}
-
-async function getOwnedProject(projectId: string, userId: string) {
-  return db.query.projects.findFirst({
-    where: and(eq(projects.id, projectId), eq(projects.userId, userId)),
-  });
-}
 
 async function generateResearchPack(
   project: {

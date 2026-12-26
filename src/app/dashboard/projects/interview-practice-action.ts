@@ -1,12 +1,10 @@
 "use server";
 
-import { auth } from "@clerk/nextjs/server";
 import { generateObject } from "ai";
 import { google } from "@ai-sdk/google";
-import { db } from "@/db/client";
+import { db, type Transaction } from "@/db/client";
+import { getAuthedUser, getOwnedProject } from "@/lib/current-user";
 import {
-  users,
-  projects,
   interviewPreparations,
   interviewQuestions,
   interviewResearchPacks,
@@ -15,6 +13,7 @@ import {
 } from "@/db/schema";
 import { eq, and, desc, asc } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { logAiFailure } from "@/lib/log-ai-failure";
 import { randomUUID } from "crypto";
 import {
   GEMINI_RESEARCH_MODEL_ID,
@@ -45,28 +44,6 @@ import { clipPracticeTranscript } from "@/lib/practice-speech";
 import type { LiveConnectSetup } from "@/lib/practice-live";
 import { mintLiveEphemeralToken, liveSetupFromInstruction } from "@/lib/practice-live-token";
 import { z } from "zod";
-
-async function getAuthedUser() {
-  const { userId: clerkUserId } = await auth();
-  if (!clerkUserId) return null;
-  const user = await db.query.users.findFirst({
-    where: eq(users.clerkUserId, clerkUserId),
-  });
-  return user ?? null;
-}
-
-async function getOwnedProject(projectId: string, userId: string) {
-  return db.query.projects.findFirst({
-    where: and(eq(projects.id, projectId), eq(projects.userId, userId)),
-  });
-}
-
-function logAiFailure(taskType: string, error: unknown) {
-  console.error(`${taskType} failed`, {
-    taskType,
-    message: error instanceof Error ? error.message : "unknown error",
-  });
-}
 
 async function loadPracticeContext(projectId: string, userId: string) {
   const [project, prep, researchRow] = await Promise.all([
@@ -281,10 +258,12 @@ export async function submitPracticeReply(
   }
 }
 
-const LiveMessagesSchema = z.array(PracticeMessageSchema).max(40);
+/** 長い面談でも保存できるように、古い発言から切り捨てる。 */
+const MAX_LIVE_MESSAGES = 120;
+const LiveMessagesSchema = z.array(PracticeMessageSchema);
 
 async function completeActiveSessions(
-  tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
+  tx: Transaction,
   projectId: string,
   userId: string
 ) {
@@ -353,7 +332,7 @@ export async function startLiveInterviewPractice(projectId: string): Promise<{
 function sanitizeLiveMessages(raw: unknown): PracticeMessage[] | null {
   const parsed = LiveMessagesSchema.safeParse(raw);
   if (!parsed.success) return null;
-  return parsed.data.map((message) => ({
+  return parsed.data.slice(-MAX_LIVE_MESSAGES).map((message) => ({
     role: message.role,
     content: clipPracticeTranscript(message.content, MAX_PRACTICE_MESSAGE_CHARS),
   }));

@@ -4,17 +4,13 @@ import { Stack, Text, Badge, Group, Box, ScrollArea } from "@mantine/core";
 import { useDroppable } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { SortableProjectCard } from "./SortableProjectCard";
-import type { Project } from "@/db/schema";
+import type { KanbanProject } from "@/lib/kanban";
 import { STATUS_COLORS, type ProjectStatus } from "@/types/project";
-
-export type KanbanColumnProject = Project & {
-  interviewAt?: string | null;
-};
 
 interface KanbanColumnProps {
   status: ProjectStatus;
   label: string;
-  projects: KanbanColumnProject[];
+  projects: KanbanProject[];
   onStatusChange?: (projectId: string, newStatus: ProjectStatus) => void;
 }
 

@@ -1,9 +1,11 @@
 "use server";
 
-import { auth } from "@clerk/nextjs/server";
 import { db } from "@/db/client";
+import { getAuthedUser, getOwnedProject } from "@/lib/current-user";
+import { deleteProjectRows } from "@/lib/delete-project";
+import { validateProjectInput } from "@/lib/project-input";
 import { projects, projectStatusHistory, users } from "@/db/schema";
-import { eq, and, count } from "drizzle-orm";
+import { eq, count } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { randomUUID } from "crypto";
 import {
@@ -12,7 +14,7 @@ import {
   getUserBilling,
 } from "@/lib/billing";
 import { PLAN_LIMITS, effectiveBillingPlan } from "@/lib/billing-limits";
-import { PROJECT_STATUSES, type ProjectStatus } from "@/types/project";
+import type { ProjectStatus } from "@/types/project";
 
 class ProjectLimitReachedError extends Error {
   constructor() {
@@ -63,27 +65,17 @@ export type UpdateProjectBasicInfoInput = {
 export async function createProject(
   input: CreateProjectInput
 ): Promise<{ success: boolean; error?: string; projectId?: string }> {
-  const { userId: clerkUserId } = await auth();
-  if (!clerkUserId) return { success: false, error: "Unauthorized" };
+  const user = await getAuthedUser();
+  if (!user) return { success: false, error: "Unauthorized" };
 
-  const user = await db.query.users.findFirst({
-    where: eq(users.clerkUserId, clerkUserId),
-  });
-  if (!user) return { success: false, error: "User not found" };
-
-  if (!input.title.trim()) {
-    return { success: false, error: "タイトルは必須です" };
-  }
+  const validation = validateProjectInput(input);
+  if (!validation.ok) return { success: false, error: validation.error };
 
   if (!(await canCreateProject(user.id))) {
     return { success: false, error: FREE_PROJECT_LIMIT_MESSAGE };
   }
 
-  const status: ProjectStatus =
-    input.status !== undefined ? input.status : "reply_required";
-  if (!PROJECT_STATUSES.includes(status)) {
-    return { success: false, error: "無効なステータスです" };
-  }
+  const status: ProjectStatus = input.status ?? "reply_required";
 
   const id = randomUUID();
   const now = new Date().toISOString();
@@ -109,35 +101,35 @@ export async function createProject(
       }
 
       await tx.insert(projects).values({
-      id,
-      userId: user.id,
-      title: input.title,
-      status,
-      gmailUrl: input.gmailUrl,
-      sourceText: input.sourceText,
-      agentCompany: input.agentCompany,
-      agentPerson: input.agentPerson,
-      nextAction: input.nextAction,
-      summary: input.summary,
-      price: input.price,
-      workRate: input.workRate,
-      location: input.location,
-      remoteType: input.remoteType,
-      techStack: input.techStack,
-      startDateText: input.startDateText,
-      contractPeriod: input.contractPeriod,
-      createdAt: now,
-      updatedAt: now,
-    });
+        id,
+        userId: user.id,
+        title: input.title,
+        status,
+        gmailUrl: input.gmailUrl,
+        sourceText: input.sourceText,
+        agentCompany: input.agentCompany,
+        agentPerson: input.agentPerson,
+        nextAction: input.nextAction,
+        summary: input.summary,
+        price: input.price,
+        workRate: input.workRate,
+        location: input.location,
+        remoteType: input.remoteType,
+        techStack: input.techStack,
+        startDateText: input.startDateText,
+        contractPeriod: input.contractPeriod,
+        createdAt: now,
+        updatedAt: now,
+      });
 
-    await tx.insert(projectStatusHistory).values({
-      id: randomUUID(),
-      projectId: id,
-      userId: user.id,
-      fromStatus: null,
-      toStatus: status,
-      changedAt: now,
-    });
+      await tx.insert(projectStatusHistory).values({
+        id: randomUUID(),
+        projectId: id,
+        userId: user.id,
+        fromStatus: null,
+        toStatus: status,
+        changedAt: now,
+      });
     });
   } catch (error) {
     if (error instanceof ProjectLimitReachedError) {
@@ -154,65 +146,41 @@ export async function updateProjectBasicInfo(
   projectId: string,
   input: UpdateProjectBasicInfoInput
 ): Promise<{ success: boolean; error?: string }> {
-  const { userId: clerkUserId } = await auth();
-  if (!clerkUserId) return { success: false, error: "Unauthorized" };
+  const user = await getAuthedUser();
+  if (!user) return { success: false, error: "Unauthorized" };
 
-  const user = await db.query.users.findFirst({
-    where: eq(users.clerkUserId, clerkUserId),
-  });
-  if (!user) return { success: false, error: "User not found" };
-
-  const project = await db.query.projects.findFirst({
-    where: and(eq(projects.id, projectId), eq(projects.userId, user.id)),
-  });
+  const project = await getOwnedProject(projectId, user.id);
   if (!project) return { success: false, error: "Project not found" };
+
+  const validation = validateProjectInput(input, project);
+  if (!validation.ok) return { success: false, error: validation.error };
 
   const now = new Date().toISOString();
   const statusChanged =
     input.status !== undefined && input.status !== project.status;
 
   await db.transaction(async (tx) => {
+    // drizzle は undefined の項目を更新しないので、渡されていない項目はそのまま残る
     await tx
       .update(projects)
       .set({
-        ...(input.title !== undefined && { title: input.title }),
-        ...(input.agentCompany !== undefined && {
-          agentCompany: input.agentCompany,
-        }),
-        ...(input.agentPerson !== undefined && {
-          agentPerson: input.agentPerson,
-        }),
-        ...(input.status !== undefined && { status: input.status }),
-        ...(input.closeReason !== undefined && {
-          closeReason: input.closeReason,
-        }),
-        ...(input.gmailUrl !== undefined && { gmailUrl: input.gmailUrl }),
-        ...(input.price !== undefined && { price: input.price }),
-        ...(input.workRate !== undefined && { workRate: input.workRate }),
-        ...(input.location !== undefined && { location: input.location }),
-        ...(input.remoteType !== undefined && {
-          remoteType: input.remoteType,
-        }),
-        ...(input.techStack !== undefined && { techStack: input.techStack }),
-        ...(input.startDateText !== undefined && {
-          startDateText: input.startDateText,
-        }),
-        ...(input.contractPeriod !== undefined && {
-          contractPeriod: input.contractPeriod,
-        }),
-        ...(input.nextAction !== undefined && {
-          nextAction: input.nextAction,
-        }),
-        ...(input.reminderDate !== undefined && {
-          reminderDate: input.reminderDate,
-        }),
-        ...(input.lastContactAt !== undefined && {
-          lastContactAt: input.lastContactAt,
-        }),
-        ...(input.summary !== undefined && { summary: input.summary }),
-        ...(input.sourceText !== undefined && {
-          sourceText: input.sourceText,
-        }),
+        title: input.title,
+        agentCompany: input.agentCompany,
+        agentPerson: input.agentPerson,
+        status: input.status,
+        closeReason: input.closeReason,
+        gmailUrl: input.gmailUrl,
+        price: input.price,
+        workRate: input.workRate,
+        location: input.location,
+        remoteType: input.remoteType,
+        techStack: input.techStack,
+        startDateText: input.startDateText,
+        contractPeriod: input.contractPeriod,
+        nextAction: input.nextAction,
+        summary: input.summary,
+        sourceText: input.sourceText,
+        ...validation.dates,
         updatedAt: now,
       })
       .where(eq(projects.id, projectId));
@@ -237,20 +205,13 @@ export async function updateProjectBasicInfo(
 export async function deleteProject(
   projectId: string
 ): Promise<{ success: boolean; error?: string }> {
-  const { userId: clerkUserId } = await auth();
-  if (!clerkUserId) return { success: false, error: "Unauthorized" };
+  const user = await getAuthedUser();
+  if (!user) return { success: false, error: "Unauthorized" };
 
-  const user = await db.query.users.findFirst({
-    where: eq(users.clerkUserId, clerkUserId),
-  });
-  if (!user) return { success: false, error: "User not found" };
-
-  const project = await db.query.projects.findFirst({
-    where: and(eq(projects.id, projectId), eq(projects.userId, user.id)),
-  });
+  const project = await getOwnedProject(projectId, user.id);
   if (!project) return { success: false, error: "Project not found" };
 
-  await db.delete(projects).where(eq(projects.id, projectId));
+  await db.transaction((tx) => deleteProjectRows(tx, projectId));
 
   revalidatePath("/dashboard");
   return { success: true };

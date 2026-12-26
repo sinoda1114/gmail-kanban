@@ -51,3 +51,22 @@ export function proCheckoutBlockMessage(
 export function isProjectLimitError(error: string | undefined): boolean {
   return error === FREE_PROJECT_LIMIT_MESSAGE;
 }
+
+/**
+ * 契約し直した後に届いた古い契約の通知で、いまの契約を上書きしない。
+ * 有効な契約の通知は、常に反映する。
+ */
+export function isStaleSubscriptionEvent(
+  current: {
+    plan: string;
+    status: string;
+    stripeSubscriptionId: string | null;
+  } | null,
+  incoming: { subscriptionId: string; status: string }
+): boolean {
+  if (!current?.stripeSubscriptionId) return false;
+  if (current.stripeSubscriptionId === incoming.subscriptionId) return false;
+  if (incoming.status === "active") return false;
+  if (incoming.status === "canceled") return true;
+  return current.plan === "pro" && current.status === "active";
+}

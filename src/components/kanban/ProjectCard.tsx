@@ -17,7 +17,6 @@ import {
   IconCalendar,
 } from "@tabler/icons-react";
 import Link from "next/link";
-import type { Project } from "@/db/schema";
 import {
   PROJECT_STATUSES,
   STATUS_LABELS,
@@ -30,10 +29,11 @@ import {
   getOwnershipHint,
   isActionableCard,
   formatInterviewDatetime,
+  type KanbanProject,
 } from "@/lib/kanban";
 
 interface ProjectCardProps {
-  project: Project;
+  project: KanbanProject;
   interviewAt?: string | null;
   onStatusChange?: (projectId: string, newStatus: ProjectStatus) => void;
   onInteractivePointerDown?: (event: React.PointerEvent) => void;

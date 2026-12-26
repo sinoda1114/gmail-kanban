@@ -53,11 +53,8 @@ function field(label: string, value: string | null | undefined) {
   );
 }
 
-export function BasicInfoTab({ project }: BasicInfoTabProps) {
-  const router = useRouter();
-  const [editing, setEditing] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [formData, setFormData] = useState<UpdateProjectBasicInfoInput>({
+function toFormData(project: Project): UpdateProjectBasicInfoInput {
+  return {
     title: project.title,
     agentCompany: project.agentCompany ?? "",
     agentPerson: project.agentPerson ?? "",
@@ -76,12 +73,26 @@ export function BasicInfoTab({ project }: BasicInfoTabProps) {
     lastContactAt: project.lastContactAt ?? "",
     summary: project.summary ?? "",
     sourceText: project.sourceText ?? "",
-  });
+  };
+}
+
+function networkFailure() {
+  return {
+    success: false,
+    error: "通信に失敗しました。もう一度お試しください",
+  };
+}
+
+export function BasicInfoTab({ project }: BasicInfoTabProps) {
+  const router = useRouter();
+  const [editing, setEditing] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [formData, setFormData] = useState(() => toFormData(project));
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    const result = await updateProjectBasicInfo(project.id, formData);
+    const result = await updateProjectBasicInfo(project.id, formData).catch(networkFailure);
     setLoading(false);
     if (result.success) {
       setEditing(false);
@@ -94,35 +105,16 @@ export function BasicInfoTab({ project }: BasicInfoTabProps) {
     }
   };
 
-  const cancelEdit = () => {
-    setFormData({
-      title: project.title,
-      agentCompany: project.agentCompany ?? "",
-      agentPerson: project.agentPerson ?? "",
-      status: project.status as ProjectStatus,
-      closeReason: project.closeReason ?? "",
-      gmailUrl: project.gmailUrl ?? "",
-      price: project.price ?? "",
-      workRate: project.workRate ?? "",
-      location: project.location ?? "",
-      remoteType: project.remoteType ?? "",
-      techStack: project.techStack ?? [],
-      startDateText: project.startDateText ?? "",
-      contractPeriod: project.contractPeriod ?? "",
-      nextAction: project.nextAction ?? "",
-      reminderDate: project.reminderDate ?? "",
-      lastContactAt: project.lastContactAt ?? "",
-      summary: project.summary ?? "",
-      sourceText: project.sourceText ?? "",
-    });
-    setEditing(false);
+  const startEdit = () => {
+    setFormData(toFormData(project));
+    setEditing(true);
   };
 
   const handleDelete = async () => {
     if (!window.confirm("この案件を削除しますか？この操作は取り消せません。")) {
       return;
     }
-    const result = await deleteProject(project.id);
+    const result = await deleteProject(project.id).catch(networkFailure);
     if (result.success) {
       router.push("/dashboard");
     } else {
@@ -281,7 +273,7 @@ export function BasicInfoTab({ project }: BasicInfoTabProps) {
             <Button type="submit" loading={loading}>
               保存
             </Button>
-            <Button variant="default" onClick={cancelEdit}>
+            <Button variant="default" onClick={() => setEditing(false)}>
               キャンセル
             </Button>
           </Group>
@@ -319,7 +311,7 @@ export function BasicInfoTab({ project }: BasicInfoTabProps) {
           )}
           <ActionIcon
             variant="light"
-            onClick={() => setEditing(true)}
+            onClick={startEdit}
             size="lg"
             title="編集"
           >
