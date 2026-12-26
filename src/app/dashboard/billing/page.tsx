@@ -15,6 +15,7 @@ import { BillingActions } from "@/components/billing/BillingActions";
 import { db } from "@/db/client";
 import { users } from "@/db/schema";
 import { eq } from "drizzle-orm";
+import { formatJstDate } from "@/lib/format-date";
 import { getProjectLimitStatus } from "@/lib/billing";
 import {
   PENDING_SUBSCRIPTION_MESSAGE,
@@ -56,7 +57,7 @@ export default async function BillingPage({
       ? `${limit.currentCount} 件（無制限）`
       : `${limit.currentCount} / ${limit.maxProjects} 件`;
   const periodEndLabel = limit.currentPeriodEnd
-    ? new Date(limit.currentPeriodEnd).toLocaleDateString("ja-JP")
+    ? formatJstDate(limit.currentPeriodEnd)
     : null;
 
   return (

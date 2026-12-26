@@ -7,6 +7,12 @@ import { db } from "@/db/client";
 import { projects, users, interviewPreparations, reminders } from "@/db/schema";
 import { eq, and, notInArray } from "drizzle-orm";
 import type { ReminderType } from "@/types/project";
+import { pickBestInterviewAtByProject } from "@/lib/interview-prep";
+import {
+  KANBAN_PROJECT_COLUMNS,
+  daysSince,
+  getContactReferenceDate,
+} from "@/lib/kanban";
 import {
   buildReminderFingerprint,
   isReminderDismissed,
@@ -28,12 +34,6 @@ const REMINDER_COLORS: Record<ReminderType, string> = {
   result: "teal",
   on_hold_recheck: "gray",
 };
-
-function daysSince(dateStr: string | null | undefined): number {
-  if (!dateStr) return 999;
-  const diff = Date.now() - new Date(dateStr).getTime();
-  return Math.floor(diff / (1000 * 60 * 60 * 24));
-}
 
 function toJSTDate(date: Date): Date {
   return new Date(date.toLocaleString("en-US", { timeZone: "Asia/Tokyo" }));
@@ -74,6 +74,7 @@ export default async function AlertsPage() {
   if (!user) redirect("/onboarding");
 
   const activeProjects = await db.query.projects.findMany({
+    columns: KANBAN_PROJECT_COLUMNS,
     where: and(
       eq(projects.userId, user.id),
       notInArray(projects.status, ["closed"])
@@ -84,6 +85,7 @@ export default async function AlertsPage() {
     .select({
       projectId: interviewPreparations.projectId,
       interviewAt: interviewPreparations.interviewAt,
+      updatedAt: interviewPreparations.updatedAt,
     })
     .from(interviewPreparations)
     .where(eq(interviewPreparations.userId, user.id));
@@ -97,13 +99,13 @@ export default async function AlertsPage() {
     .from(reminders)
     .where(and(eq(reminders.userId, user.id), eq(reminders.done, true)));
 
-  const prepMap = new Map(preps.map((p) => [p.projectId, p.interviewAt]));
+  const prepMap = pickBestInterviewAtByProject(preps);
   const tomorrow = tomorrowDateStr();
 
   const computed: ReminderItem[] = [];
 
   for (const p of activeProjects) {
-    const elapsed = daysSince(p.lastContactAt ?? p.updatedAt);
+    const elapsed = daysSince(getContactReferenceDate(p));
 
     if (p.status === "reply_required" && elapsed >= 1) {
       computed.push(

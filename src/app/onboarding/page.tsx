@@ -17,12 +17,15 @@ export default async function OnboardingPage() {
   });
 
   if (!existing) {
-    await db.insert(users).values({
-      id: randomUUID(),
-      clerkUserId,
-      email: clerkUser.emailAddresses[0]?.emailAddress ?? "",
-      name: `${clerkUser.firstName ?? ""} ${clerkUser.lastName ?? ""}`.trim(),
-    });
+    await db
+      .insert(users)
+      .values({
+        id: randomUUID(),
+        clerkUserId,
+        email: clerkUser.emailAddresses[0]?.emailAddress ?? "",
+        name: `${clerkUser.firstName ?? ""} ${clerkUser.lastName ?? ""}`.trim(),
+      })
+      .onConflictDoNothing({ target: users.clerkUserId });
   }
 
   redirect("/dashboard");

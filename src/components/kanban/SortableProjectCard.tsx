@@ -5,11 +5,11 @@ import { CSS } from "@dnd-kit/utilities";
 import { Box, ActionIcon, Group } from "@mantine/core";
 import { IconGripVertical } from "@tabler/icons-react";
 import { ProjectCard } from "./ProjectCard";
-import type { Project } from "@/db/schema";
+import type { KanbanProject } from "@/lib/kanban";
 import type { ProjectStatus } from "@/types/project";
 
 interface SortableProjectCardProps {
-  project: Project;
+  project: KanbanProject;
   interviewAt?: string | null;
   onStatusChange?: (projectId: string, newStatus: ProjectStatus) => void;
 }

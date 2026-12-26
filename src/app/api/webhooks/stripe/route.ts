@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import Stripe from "stripe";
 import { db } from "@/db/client";
 import { billingSubscriptions, users } from "@/db/schema";
+import { isStaleSubscriptionEvent } from "@/lib/billing-limits";
 
 let stripeClient: Stripe | null = null;
 
@@ -28,7 +29,7 @@ function getSubscriptionId(value: string | Stripe.Subscription | null): string |
 
 function normalizeStatus(status: Stripe.Subscription.Status): SubscriptionStatus {
   if (status === "active" || status === "trialing") return "active";
-  if (status === "canceled") return "canceled";
+  if (status === "canceled" || status === "incomplete_expired") return "canceled";
   return "past_due";
 }
 
@@ -82,12 +83,25 @@ async function handleSubscription(subscription: Stripe.Subscription, deleted = f
   const userId = await findUserId(subscription);
   if (!userId) return;
 
+  const status = deleted ? "canceled" : normalizeStatus(subscription.status);
+  const current = await db.query.billingSubscriptions.findFirst({
+    where: eq(billingSubscriptions.userId, userId),
+  });
+  if (
+    isStaleSubscriptionEvent(current ?? null, {
+      subscriptionId: subscription.id,
+      status,
+    })
+  ) {
+    return;
+  }
+
   await upsertSubscription({
     userId,
     stripeCustomerId: getStripeId(subscription.customer),
     stripeSubscriptionId: subscription.id,
     plan: deleted ? "free" : "pro",
-    status: deleted ? "canceled" : normalizeStatus(subscription.status),
+    status,
     currentPeriodEnd: getPeriodEnd(subscription),
   });
 }

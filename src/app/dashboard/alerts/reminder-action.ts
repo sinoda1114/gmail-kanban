@@ -1,8 +1,8 @@
 "use server";
 
-import { auth } from "@clerk/nextjs/server";
 import { db } from "@/db/client";
-import { projects, reminders, users } from "@/db/schema";
+import { getAuthedUser, getOwnedProject } from "@/lib/current-user";
+import { reminders } from "@/db/schema";
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { randomUUID } from "crypto";
@@ -14,17 +14,10 @@ export async function markReminderDone(input: {
   reminderType: ReminderType;
   fingerprint: string;
 }): Promise<{ success: boolean; error?: string }> {
-  const { userId: clerkUserId } = await auth();
-  if (!clerkUserId) return { success: false, error: "Unauthorized" };
+  const user = await getAuthedUser();
+  if (!user) return { success: false, error: "Unauthorized" };
 
-  const user = await db.query.users.findFirst({
-    where: eq(users.clerkUserId, clerkUserId),
-  });
-  if (!user) return { success: false, error: "User not found" };
-
-  const project = await db.query.projects.findFirst({
-    where: and(eq(projects.id, input.projectId), eq(projects.userId, user.id)),
-  });
+  const project = await getOwnedProject(input.projectId, user.id);
   if (!project) return { success: false, error: "Project not found" };
 
   const fingerprintCheck = validateReminderFingerprint(input.fingerprint, {

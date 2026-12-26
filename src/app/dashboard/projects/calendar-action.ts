@@ -1,11 +1,14 @@
 "use server";
 
-import { auth } from "@clerk/nextjs/server";
+import {
+  INVALID_INTERVIEW_AT_MESSAGE,
+  hasInterviewTime,
+  normalizeInterviewAt,
+} from "@/lib/date-input";
 import { getGoogleOAuthStatus } from "@/lib/clerk-google-oauth";
 import { db } from "@/db/client";
+import { getAuthedUser, getOwnedProject } from "@/lib/current-user";
 import {
-  users,
-  projects,
   interviewPreparations,
   calendarEvents,
 } from "@/db/schema";
@@ -21,29 +24,20 @@ type CalendarResult =
 type GoogleCalendarEventResponse = {
   id: string;
   htmlLink: string;
+  status?: string;
 };
 
-async function getAuthedUser() {
-  const { userId: clerkUserId } = await auth();
-  if (!clerkUserId) return null;
-  const user = await db.query.users.findFirst({
-    where: eq(users.clerkUserId, clerkUserId),
-  });
-  return user ?? null;
-}
-
-async function getOwnedProject(projectId: string, userId: string) {
-  return db.query.projects.findFirst({
-    where: and(eq(projects.id, projectId), eq(projects.userId, userId)),
-  });
-}
+type CalendarCallResult =
+  | { kind: "ok"; event: GoogleCalendarEventResponse }
+  | { kind: "gone" }
+  | { kind: "failed" };
 
 async function callGoogleCalendarApi(
   accessToken: string,
   method: "POST" | "PATCH",
   eventId: string | undefined,
   body: object
-): Promise<GoogleCalendarEventResponse | null> {
+): Promise<CalendarCallResult> {
   const baseUrl =
     "https://www.googleapis.com/calendar/v3/calendars/primary/events";
   const url = method === "PATCH" && eventId ? `${baseUrl}/${eventId}` : baseUrl;
@@ -57,8 +51,10 @@ async function callGoogleCalendarApi(
     body: JSON.stringify(body),
   });
 
-  if (!res.ok) return null;
-  return (await res.json()) as GoogleCalendarEventResponse;
+  if (res.status === 404 || res.status === 410) return { kind: "gone" };
+  if (!res.ok) return { kind: "failed" };
+  const event = (await res.json()) as GoogleCalendarEventResponse;
+  return event.status === "cancelled" ? { kind: "gone" } : { kind: "ok", event };
 }
 
 export async function createCalendarEvent(
@@ -80,6 +76,10 @@ export async function createCalendarEvent(
   if (!prep?.interviewAt) {
     return { success: false, error: "面談日時が設定されていません" };
   }
+  const interviewAt = normalizeInterviewAt(prep.interviewAt);
+  if (!interviewAt.ok || !interviewAt.value || !hasInterviewTime(interviewAt.value)) {
+    return { success: false, error: INVALID_INTERVIEW_AT_MESSAGE };
+  }
 
   const googleStatus = await getGoogleOAuthStatus(user.clerkUserId);
   if (!googleStatus.connected) {
@@ -89,8 +89,8 @@ export async function createCalendarEvent(
   const accessToken = googleStatus.accessToken;
 
   // Z サフィックスを付けず timeZone フィールドで Asia/Tokyo を適用する形式に統一
-  const startAt = dayjs(prep.interviewAt).format("YYYY-MM-DDTHH:mm:ss");
-  const endAt = dayjs(prep.interviewAt).add(1, "hour").format("YYYY-MM-DDTHH:mm:ss");
+  const startAt = dayjs(interviewAt.value).format("YYYY-MM-DDTHH:mm:ss");
+  const endAt = dayjs(interviewAt.value).add(1, "hour").format("YYYY-MM-DDTHH:mm:ss");
 
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "";
   const eventTitle = `面談: ${project.title}`;
@@ -109,20 +109,19 @@ export async function createCalendarEvent(
     ),
   });
 
-  let event: GoogleCalendarEventResponse | null = null;
+  let result: CalendarCallResult = { kind: "gone" };
   try {
     if (existing?.googleEventId) {
-      // 既存イベントは PATCH で更新（GCal 上に重複イベントを作らない）
-      event = await callGoogleCalendarApi(
+      result = await callGoogleCalendarApi(
         accessToken,
         "PATCH",
         existing.googleEventId,
         eventBody
       );
     }
-    // PATCH 失敗（イベント削除済み等）または新規の場合は POST
-    if (!event) {
-      event = await callGoogleCalendarApi(
+    // 一時的な失敗でも POST すると予定が二重になるので、予定が無いときだけ作る
+    if (result.kind === "gone") {
+      result = await callGoogleCalendarApi(
         accessToken,
         "POST",
         undefined,
@@ -133,9 +132,10 @@ export async function createCalendarEvent(
     return { success: false, error: "カレンダー登録中にエラーが発生しました" };
   }
 
-  if (!event?.htmlLink) {
+  if (result.kind !== "ok" || !result.event.htmlLink) {
     return { success: false, error: "Google カレンダーへの登録に失敗しました" };
   }
+  const { event } = result;
 
   try {
     if (existing) {

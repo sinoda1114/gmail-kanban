@@ -24,7 +24,9 @@ import { InterviewPrepTab } from "./InterviewPrepTab";
 import { InterviewResearchTab } from "./InterviewResearchTab";
 import { InterviewPracticeTab } from "./InterviewPracticeTab";
 import { InterviewNoteTab } from "./InterviewNoteTab";
+import { formatJstDateTime } from "@/lib/format-date";
 import { resolveProjectDetailTab } from "@/lib/project-detail";
+import { hasUserAnswers } from "@/lib/interview-prep";
 import { parseStoredRetrospective } from "@/lib/retrospective";
 import type { InterviewResearchPack } from "@/types/interview-research";
 
@@ -95,6 +97,7 @@ export function ProjectDetailView({
             pack={researchPack}
             sources={researchSources}
             updatedAt={researchUpdatedAt}
+            hasUserAnswers={hasUserAnswers(interviewQuestions)}
           />
         </Tabs.Panel>
 
@@ -129,7 +132,7 @@ export function ProjectDetailView({
             {statusHistory.map((h) => (
               <Group key={h.id} gap="xs">
                 <Text size="sm" c="dimmed">
-                  {new Date(h.changedAt).toLocaleString("ja-JP")}
+                  {formatJstDateTime(h.changedAt)}
                 </Text>
                 <Badge variant="light" size="sm">
                   {STATUS_LABELS[h.fromStatus as ProjectStatus] ??

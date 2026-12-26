@@ -1,12 +1,10 @@
 "use server";
 
-import { auth } from "@clerk/nextjs/server";
 import { generateObject } from "ai";
 import { google } from "@ai-sdk/google";
 import { db } from "@/db/client";
+import { getAuthedUser, getOwnedProject } from "@/lib/current-user";
 import {
-  users,
-  projects,
   interviewPreparations,
   interviewQuestions,
   interviewAnswers,
@@ -18,6 +16,11 @@ import {
 import { eq, and, inArray, desc } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { randomUUID } from "crypto";
+import {
+  INVALID_INTERVIEW_AT_MESSAGE,
+  normalizeInterviewAt,
+} from "@/lib/date-input";
+import { logAiFailure } from "@/lib/log-ai-failure";
 import { GEMINI_MODEL_ID } from "@/lib/ai-model";
 import { InterviewPrepAISchema } from "@/types/interview-prep";
 import { buildPartnerPromptGuidance } from "@/lib/interview-prep-prompt";
@@ -38,21 +41,6 @@ export type SaveInterviewInfoInput = {
   interviewType?: string;
   interviewPartner?: string;
 };
-
-async function getAuthedUser() {
-  const { userId: clerkUserId } = await auth();
-  if (!clerkUserId) return null;
-  const user = await db.query.users.findFirst({
-    where: eq(users.clerkUserId, clerkUserId),
-  });
-  return user ?? null;
-}
-
-async function getOwnedProject(projectId: string, userId: string) {
-  return db.query.projects.findFirst({
-    where: and(eq(projects.id, projectId), eq(projects.userId, userId)),
-  });
-}
 
 function buildInterviewPrepPrompt(
   project: {
@@ -124,6 +112,14 @@ export async function saveInterviewInfo(
   const project = await getOwnedProject(projectId, user.id);
   if (!project) return { success: false, error: "Project not found" };
 
+  const interviewAt =
+    input.interviewAt === undefined
+      ? undefined
+      : normalizeInterviewAt(input.interviewAt);
+  if (interviewAt && !interviewAt.ok) {
+    return { success: false, error: INVALID_INTERVIEW_AT_MESSAGE };
+  }
+
   const now = new Date().toISOString();
 
   const existing = await db.query.interviewPreparations.findFirst({
@@ -137,7 +133,7 @@ export async function saveInterviewInfo(
     await db
       .update(interviewPreparations)
       .set({
-        interviewAt: input.interviewAt ?? existing.interviewAt,
+        interviewAt: interviewAt ? interviewAt.value : existing.interviewAt,
         interviewUrl: input.interviewUrl ?? existing.interviewUrl,
         interviewType: input.interviewType ?? existing.interviewType,
         interviewPartner: input.interviewPartner ?? existing.interviewPartner,
@@ -153,7 +149,7 @@ export async function saveInterviewInfo(
     id: prepId,
     projectId,
     userId: user.id,
-    interviewAt: input.interviewAt,
+    interviewAt: interviewAt?.value,
     interviewUrl: input.interviewUrl,
     interviewType: input.interviewType ?? "online",
     interviewPartner: input.interviewPartner ?? "general",
@@ -317,7 +313,8 @@ export async function generateInterviewPrep(
 
     revalidatePath(`/dashboard/projects/${projectId}`);
     return { success: true };
-  } catch {
+  } catch (error) {
+    logAiFailure("interview_prep", error);
     return {
       success: false,
       error: "AI処理に失敗しました",

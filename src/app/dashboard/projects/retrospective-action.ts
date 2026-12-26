@@ -1,10 +1,10 @@
 "use server";
 
-import { auth } from "@clerk/nextjs/server";
 import { generateObject } from "ai";
 import { google } from "@ai-sdk/google";
 import { db } from "@/db/client";
-import { users, projects, interviewNotes, aiExtractionLogs } from "@/db/schema";
+import { getAuthedUser, getOwnedProject } from "@/lib/current-user";
+import { interviewNotes, aiExtractionLogs } from "@/db/schema";
 import { eq, and } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { randomUUID } from "crypto";
@@ -23,21 +23,6 @@ const TEMPERATURE_LABELS: Record<string, string> = {
   neutral: "△ 中立",
   negative: "× あまり前向きでない",
 };
-
-async function getAuthedUser() {
-  const { userId: clerkUserId } = await auth();
-  if (!clerkUserId) return null;
-  const user = await db.query.users.findFirst({
-    where: eq(users.clerkUserId, clerkUserId),
-  });
-  return user ?? null;
-}
-
-async function getOwnedProject(projectId: string, userId: string) {
-  return db.query.projects.findFirst({
-    where: and(eq(projects.id, projectId), eq(projects.userId, userId)),
-  });
-}
 
 function noteHasContent(
   note: {

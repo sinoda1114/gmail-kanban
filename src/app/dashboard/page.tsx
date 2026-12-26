@@ -7,6 +7,7 @@ import { DashboardShell } from "@/components/layout/DashboardShell";
 import { db } from "@/db/client";
 import { projects, users, interviewPreparations } from "@/db/schema";
 import { eq } from "drizzle-orm";
+import { KANBAN_PROJECT_COLUMNS } from "@/lib/kanban";
 import { pickBestInterviewAtByProject } from "@/lib/interview-prep";
 
 export default async function DashboardPage() {
@@ -26,6 +27,7 @@ export default async function DashboardPage() {
 
   const [projectList, preps] = await Promise.all([
     db.query.projects.findMany({
+      columns: KANBAN_PROJECT_COLUMNS,
       where: eq(projects.userId, user.id),
       orderBy: (p, { desc }) => [desc(p.updatedAt)],
     }),
