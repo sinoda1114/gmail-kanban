@@ -6,10 +6,7 @@ import { db } from "@/db/client";
 import { getAuthedUser } from "@/lib/current-user";
 import { aiExtractionLogs } from "@/db/schema";
 import { randomUUID } from "crypto";
-import {
-  MAX_SOURCE_TEXT_LENGTH,
-  SOURCE_TEXT_TOO_LONG_MESSAGE,
-} from "@/lib/project-input";
+import { validateSourceText } from "@/lib/project-input";
 import { logAiFailure } from "@/lib/log-ai-failure";
 import { GEMINI_MODEL_ID } from "@/lib/ai-model";
 import { ProjectExtractionSchema, type ProjectExtraction } from "@/types/ai";
@@ -20,12 +17,8 @@ export async function extractProjectFromText(
   const user = await getAuthedUser();
   if (!user) return { success: false, error: "Unauthorized" };
 
-  if (!sourceText.trim()) {
-    return { success: false, error: "テキストを入力してください" };
-  }
-  if (sourceText.length > MAX_SOURCE_TEXT_LENGTH) {
-    return { success: false, error: SOURCE_TEXT_TOO_LONG_MESSAGE };
-  }
+  const sourceTextError = validateSourceText(sourceText);
+  if (sourceTextError) return { success: false, error: sourceTextError };
 
   const modelId = GEMINI_MODEL_ID;
 

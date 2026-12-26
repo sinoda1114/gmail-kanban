@@ -13,6 +13,7 @@ import {
 import { eq, and, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { randomUUID } from "crypto";
+import { logAiFailure } from "@/lib/log-ai-failure";
 import { GEMINI_MODEL_ID } from "@/lib/ai-model";
 import { PersonalizedAnswersSchema } from "@/types/interview-prep";
 
@@ -232,11 +233,7 @@ ${questionBlock}
       failedCount,
     };
   } catch (error) {
-    console.error("interview_personalize failed", {
-      projectId,
-      taskType: "interview_personalize",
-      message: error instanceof Error ? error.message : "unknown error",
-    });
+    logAiFailure("interview_personalize", error, { projectId });
     return { success: false, error: "AI処理に失敗しました" };
   }
 }

@@ -66,5 +66,6 @@ describe("kanban helpers", () => {
   });
   it("interview datetime", () => {
     expect(formatInterviewDatetime("2026-08-10T14:30:00.000Z")).toContain("8");
+    expect(formatInterviewDatetime("2026-07-01")).toBe("7/1(水)");
   });
 });

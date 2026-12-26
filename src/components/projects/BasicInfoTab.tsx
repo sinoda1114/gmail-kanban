@@ -76,6 +76,13 @@ function toFormData(project: Project): UpdateProjectBasicInfoInput {
   };
 }
 
+function networkFailure() {
+  return {
+    success: false,
+    error: "通信に失敗しました。もう一度お試しください",
+  };
+}
+
 export function BasicInfoTab({ project }: BasicInfoTabProps) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
@@ -85,10 +92,7 @@ export function BasicInfoTab({ project }: BasicInfoTabProps) {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    const result = await updateProjectBasicInfo(project.id, formData).catch(() => ({
-      success: false,
-      error: "通信に失敗しました。もう一度お試しください",
-    }));
+    const result = await updateProjectBasicInfo(project.id, formData).catch(networkFailure);
     setLoading(false);
     if (result.success) {
       setEditing(false);
@@ -110,10 +114,7 @@ export function BasicInfoTab({ project }: BasicInfoTabProps) {
     if (!window.confirm("この案件を削除しますか？この操作は取り消せません。")) {
       return;
     }
-    const result = await deleteProject(project.id).catch(() => ({
-      success: false,
-      error: "通信に失敗しました。もう一度お試しください",
-    }));
+    const result = await deleteProject(project.id).catch(networkFailure);
     if (result.success) {
       router.push("/dashboard");
     } else {

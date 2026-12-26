@@ -192,6 +192,11 @@ export function PracticeLiveSession({
 
     return () => {
       window.removeEventListener("pagehide", onPageHide);
+      // 別のタブを開くと Mantine の Tabs がこの effect を止めるので、対話があれば保存して終える
+      if (!stoppedRef.current) {
+        const messages = flushLiveConversation(conversationRef.current);
+        if (messages.length > 0) onEndedRef.current(messages);
+      }
       stoppedRef.current = true;
       if (levelRaf) cancelAnimationFrame(levelRaf);
       audio.stop();

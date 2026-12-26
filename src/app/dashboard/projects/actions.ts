@@ -152,7 +152,7 @@ export async function updateProjectBasicInfo(
   const project = await getOwnedProject(projectId, user.id);
   if (!project) return { success: false, error: "Project not found" };
 
-  const validation = validateProjectInput(input);
+  const validation = validateProjectInput(input, project);
   if (!validation.ok) return { success: false, error: validation.error };
 
   const now = new Date().toISOString();

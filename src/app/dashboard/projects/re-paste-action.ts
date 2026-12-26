@@ -7,10 +7,7 @@ import { getAuthedUser, getOwnedProject } from "@/lib/current-user";
 import { aiExtractionLogs } from "@/db/schema";
 import { revalidatePath } from "next/cache";
 import { randomUUID } from "crypto";
-import {
-  MAX_SOURCE_TEXT_LENGTH,
-  SOURCE_TEXT_TOO_LONG_MESSAGE,
-} from "@/lib/project-input";
+import { validateSourceText } from "@/lib/project-input";
 import { logAiFailure } from "@/lib/log-ai-failure";
 import { GEMINI_MODEL_ID } from "@/lib/ai-model";
 import { ProjectExtractionSchema, type ProjectExtraction } from "@/types/ai";
@@ -30,12 +27,8 @@ export async function extractProjectUpdateFromText(
   const project = await getOwnedProject(projectId, user.id);
   if (!project) return { success: false, error: "Project not found" };
 
-  if (!sourceText.trim()) {
-    return { success: false, error: "テキストを入力してください" };
-  }
-  if (sourceText.length > MAX_SOURCE_TEXT_LENGTH) {
-    return { success: false, error: SOURCE_TEXT_TOO_LONG_MESSAGE };
-  }
+  const sourceTextError = validateSourceText(sourceText);
+  if (sourceTextError) return { success: false, error: sourceTextError };
 
   const modelId = GEMINI_MODEL_ID;
   const techStack = Array.isArray(project.techStack)
@@ -90,7 +83,7 @@ ${sourceText}
 
     return { success: true, data: object };
   } catch (error) {
-    logAiFailure("project_re_paste", error);
+    logAiFailure("project_re_paste", error, { projectId });
     return { success: false, error: "AI処理に失敗しました" };
   }
 }

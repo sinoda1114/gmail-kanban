@@ -8,6 +8,7 @@ import { interviewNotes, aiExtractionLogs } from "@/db/schema";
 import { eq, and } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { randomUUID } from "crypto";
+import { logAiFailure } from "@/lib/log-ai-failure";
 import { GEMINI_MODEL_ID } from "@/lib/ai-model";
 import {
   InterviewRetrospectiveSchema,
@@ -191,11 +192,7 @@ ${merged.nextAction.trim() || "（なし）"}
     revalidatePath(`/dashboard/projects/${projectId}`);
     return { success: true, retrospective: object };
   } catch (error) {
-    console.error("interview_retrospective failed", {
-      projectId,
-      taskType: "interview_retrospective",
-      message: error instanceof Error ? error.message : "unknown error",
-    });
+    logAiFailure("interview_retrospective", error, { projectId });
     return { success: false, error: "AI処理に失敗しました" };
   }
 }

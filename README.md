@@ -19,15 +19,15 @@ Next.js（App Router）、React、Mantine、Clerk、Drizzle + Turso（libSQL）�
 ## ローカルで動かす
 
 1. `.env.local.example` を `.env.local` に写し、値を入れます。`TURSO_DATABASE_URL=file:./local.db` にすると、Turso の鍵なしで動きます。
-2. 次を実行します。
+2. 次を実行します。`pnpm db:push` は `.env.local` を読まないので、接続先を環境変数で渡します。
 
 ```bash
 pnpm install --frozen-lockfile
-pnpm db:push
+TURSO_DATABASE_URL=file:./local.db pnpm db:push
 pnpm dev
 ```
 
-`pnpm db:push` は接続先の DB の表を書き換えます。接続先を確かめてから実行してください。`.env.local` は drizzle-kit が読まないので、`TURSO_DATABASE_URL` は環境変数で渡します。
+`pnpm db:push` は接続先の DB の表を書き換えます。接続先を確かめてから実行してください。
 
 ## 検証
 

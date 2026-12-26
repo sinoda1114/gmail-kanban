@@ -112,14 +112,6 @@ export async function saveInterviewInfo(
   const project = await getOwnedProject(projectId, user.id);
   if (!project) return { success: false, error: "Project not found" };
 
-  const interviewAt =
-    input.interviewAt === undefined
-      ? undefined
-      : normalizeInterviewAt(input.interviewAt);
-  if (interviewAt && !interviewAt.ok) {
-    return { success: false, error: INVALID_INTERVIEW_AT_MESSAGE };
-  }
-
   const now = new Date().toISOString();
 
   const existing = await db.query.interviewPreparations.findFirst({
@@ -128,6 +120,17 @@ export async function saveInterviewInfo(
       eq(interviewPreparations.userId, user.id)
     ),
   });
+
+  // 保存済みの値から変わっていなければ、書式が古くてもほかの項目の保存を止めない
+  const interviewAtChanged =
+    input.interviewAt !== undefined &&
+    input.interviewAt !== (existing?.interviewAt ?? null);
+  const interviewAt = interviewAtChanged
+    ? normalizeInterviewAt(input.interviewAt ?? "")
+    : undefined;
+  if (interviewAt && !interviewAt.ok) {
+    return { success: false, error: INVALID_INTERVIEW_AT_MESSAGE };
+  }
 
   if (existing) {
     await db
@@ -314,7 +317,7 @@ export async function generateInterviewPrep(
     revalidatePath(`/dashboard/projects/${projectId}`);
     return { success: true };
   } catch (error) {
-    logAiFailure("interview_prep", error);
+    logAiFailure("interview_prep", error, { projectId });
     return {
       success: false,
       error: "AI処理に失敗しました",

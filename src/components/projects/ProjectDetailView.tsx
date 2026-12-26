@@ -26,7 +26,6 @@ import { InterviewPracticeTab } from "./InterviewPracticeTab";
 import { InterviewNoteTab } from "./InterviewNoteTab";
 import { formatJstDateTime } from "@/lib/format-date";
 import { resolveProjectDetailTab } from "@/lib/project-detail";
-import { hasUserAnswers } from "@/lib/interview-prep";
 import { parseStoredRetrospective } from "@/lib/retrospective";
 import type { InterviewResearchPack } from "@/types/interview-research";
 
@@ -97,7 +96,7 @@ export function ProjectDetailView({
             pack={researchPack}
             sources={researchSources}
             updatedAt={researchUpdatedAt}
-            hasUserAnswers={hasUserAnswers(interviewQuestions)}
+            hasQuestions={interviewQuestions.length > 0}
           />
         </Tabs.Panel>
 

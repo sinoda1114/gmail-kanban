@@ -358,6 +358,7 @@ export function InterviewPracticeTab({
           <Divider label="1問だけの練習" labelPosition="left" />
 
           {questions.length > 0 ? (
+            // 質問を作り直すと ID が変わるので、選択と入力を初期化する
             <InterviewRehearsalSection
               key={questions[0]?.id}
               questions={questions}

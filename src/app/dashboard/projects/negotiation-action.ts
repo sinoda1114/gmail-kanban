@@ -6,6 +6,7 @@ import { db } from "@/db/client";
 import { getAuthedUser, getOwnedProject } from "@/lib/current-user";
 import { aiExtractionLogs } from "@/db/schema";
 import { randomUUID } from "crypto";
+import { logAiFailure } from "@/lib/log-ai-failure";
 import { GEMINI_MODEL_ID } from "@/lib/ai-model";
 import { NegotiationSchema, type NegotiationContent } from "@/types/negotiation";
 
@@ -69,7 +70,8 @@ export async function generateNegotiationPhrases(
     });
 
     return { success: true, content: object };
-  } catch {
+  } catch (error) {
+    logAiFailure("negotiation", error, { projectId });
     return { success: false, error: "AI処理に失敗しました" };
   }
 }

@@ -1,4 +1,5 @@
 import type { Project } from "@/db/schema";
+import { hasInterviewTime } from "@/lib/date-input";
 import { isProjectStatus, type ProjectStatus } from "@/types/project";
 
 /** 一覧で使う列だけ。メール本文 (sourceText) などの長い列は読み込まない。 */
@@ -78,6 +79,12 @@ export function isActionableCard(
 }
 
 export function formatInterviewDatetime(iso: string): string {
+  if (!hasInterviewTime(iso)) {
+    // 日付だけの値は UTC の0時と解釈されるので、時刻は出さず UTC の日付で表示する
+    return new Date(iso).toLocaleDateString("ja-JP", {
+      month: "numeric", day: "numeric", weekday: "short", timeZone: "UTC",
+    });
+  }
   return new Date(iso).toLocaleString("ja-JP", {
     month: "numeric", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit",
   });

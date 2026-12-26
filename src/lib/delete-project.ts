@@ -1,5 +1,5 @@
 import { eq, inArray } from "drizzle-orm";
-import type { db } from "@/db/client";
+import type { Transaction } from "@/db/client";
 import {
   aiExtractionLogs,
   calendarEvents,
@@ -13,8 +13,6 @@ import {
   projects,
   reminders,
 } from "@/db/schema";
-
-type Transaction = Parameters<Parameters<(typeof db)["transaction"]>[0]>[0];
 
 /**
  * 案件に紐づく行を、参照している側から順に消す。

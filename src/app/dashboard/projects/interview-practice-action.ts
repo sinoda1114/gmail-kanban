@@ -2,7 +2,7 @@
 
 import { generateObject } from "ai";
 import { google } from "@ai-sdk/google";
-import { db } from "@/db/client";
+import { db, type Transaction } from "@/db/client";
 import { getAuthedUser, getOwnedProject } from "@/lib/current-user";
 import {
   interviewPreparations,
@@ -263,7 +263,7 @@ const MAX_LIVE_MESSAGES = 120;
 const LiveMessagesSchema = z.array(PracticeMessageSchema);
 
 async function completeActiveSessions(
-  tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
+  tx: Transaction,
   projectId: string,
   userId: string
 ) {

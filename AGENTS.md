@@ -21,8 +21,8 @@ Gmail Kanban（`gmail-kanban.vercel.app`）の AI 向けプロジェクト指示
 | リポ実体 dir（統合＋デプロイ専用・ここで機能開発しない） | `~/dev/gmail-kanban` |
 | GitHub | `sinoda1114/gmail-kanban` |
 | デプロイ基盤 | Vercel（git 駆動・feature push = Preview / main マージ = Production）。2026-12-26 時点で Vercel のプロジェクトは所有者が削除済みで、マージしても公開されない |
-| 本番 URL | https://gmail-kanban.vercel.app |
-| 独自ドメイン | gmail-kanban.vercel.app |
+| 本番 URL | https://gmail-kanban.vercel.app（Vercel のプロジェクト削除により無効） |
+| 独自ドメイン | なし |
 | 絶対 URL の env | `NEXT_PUBLIC_SITE_URL`（=`https://gmail-kanban.vercel.app`・ハードコード禁止） |
 | タスク正本 | GitHub Issue / Project「Gmail Kanban Tasks」 |
 | エージェント作業スタイル | pstack（`/poteto-mode`）。モデルは `.cursor/rules/pstack-models.mdc` |

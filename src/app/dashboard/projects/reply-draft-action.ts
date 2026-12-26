@@ -6,6 +6,7 @@ import { db } from "@/db/client";
 import { getAuthedUser, getOwnedProject } from "@/lib/current-user";
 import { aiExtractionLogs } from "@/db/schema";
 import { randomUUID } from "crypto";
+import { logAiFailure } from "@/lib/log-ai-failure";
 import { GEMINI_MODEL_ID } from "@/lib/ai-model";
 import { ReplyDraftSchema } from "@/types/reply-draft";
 
@@ -77,11 +78,7 @@ ${truncateText(project.sourceText, 2000)}
 
     return { success: true, draft };
   } catch (error) {
-    console.error("reply_draft generation failed", {
-      projectId,
-      taskType: "reply_draft",
-      message: error instanceof Error ? error.message : "unknown error",
-    });
+    logAiFailure("reply_draft", error, { projectId });
     return { success: false, error: "AI処理に失敗しました" };
   }
 }

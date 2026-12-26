@@ -11,6 +11,7 @@ import {
 } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { randomUUID } from "crypto";
+import { logAiFailure } from "@/lib/log-ai-failure";
 import { GEMINI_MODEL_ID } from "@/lib/ai-model";
 import {
   RehearsalFeedbackSchema,
@@ -94,11 +95,7 @@ ${answerRow?.aiAnswer ?? "（なし）"}
 
     return { success: true, feedback: object };
   } catch (error) {
-    console.error("interview_rehearsal failed", {
-      questionId,
-      taskType: "interview_rehearsal",
-      message: error instanceof Error ? error.message : "unknown error",
-    });
+    logAiFailure("interview_rehearsal", error, { questionId });
     return { success: false, error: "AI処理に失敗しました" };
   }
 }

@@ -38,7 +38,7 @@ interface InterviewResearchTabProps {
   pack: InterviewResearchPack | null;
   sources: string[];
   updatedAt: string | null;
-  hasUserAnswers: boolean;
+  hasQuestions: boolean;
 }
 
 export function InterviewResearchTab({
@@ -46,7 +46,7 @@ export function InterviewResearchTab({
   pack,
   sources,
   updatedAt,
-  hasUserAnswers,
+  hasQuestions,
 }: InterviewResearchTabProps) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
@@ -71,7 +71,7 @@ export function InterviewResearchTab({
   }
 
   async function handleApplyToPrep() {
-    if (hasUserAnswers && !window.confirm(OVERWRITE_ANSWERS_MESSAGE)) return;
+    if (hasQuestions && !window.confirm(OVERWRITE_ANSWERS_MESSAGE)) return;
     setApplying(true);
     setError(null);
     const result = await generateInterviewPrep(project.id);

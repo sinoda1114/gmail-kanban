@@ -96,9 +96,9 @@ function stripHtml(html: string): string {
   }
 }
 
-/** 種類が書かれていない1部だけのメール。HTML のタグは本文に出さない。 */
+/** 種類 (mimeType) が書かれていないメールの本文。 */
 function unlabeledText(payload: GmailPart | undefined): string {
-  if (!payload?.body?.data || payload.mimeType === "text/html") return "";
+  if (!payload?.body?.data || payload.mimeType) return "";
   return decodeBase64Url(payload.body.data).trim();
 }
 
